@@ -1,11 +1,11 @@
 import * as mock from "../mock";
-import type { ChatMessage, Conversation, ResearchPaper, Summary, User } from "../types";
+import type { ChatMessage, Conversation, CrossAnswer, ResearchPaper, Summary, User } from "../types";
 import { ApiError, delay, isMock, json, request, setToken } from "./client";
 export { isMock };
 // Proposed FastAPI routes; adjust here when the backend exists.
 export async function listPapers(): Promise<ResearchPaper[]> {
   if (!isMock) return request("/papers");
-  await delay(); return mock.papers;
+  await delay(); return [...mock.papers];
 }
 export async function getPaper(id: string): Promise<{ paper: ResearchPaper; summary: Summary | null } | null> {
   if (!isMock) {
@@ -62,4 +62,17 @@ export async function uploadPaper(file: File, onProgress: (percent: number) => v
     onProgress(p);
   }
   return null;
+}
+export async function deletePaper(id: string): Promise<void> {
+  if (!isMock) return request(`/papers/${id}`, { method: "DELETE" });
+  const at = mock.papers.findIndex((p) => p.id === id);
+  if (at >= 0) mock.papers.splice(at, 1); // lasts until the page is reloaded
+}
+export async function askAcross(paperIds: string[], question: string): Promise<CrossAnswer> {
+  if (!isMock) {
+    for (const id of paperIds) await processPaper(id);
+    return request("/research/ask", json({ paper_ids: paperIds, question }));
+  }
+  await delay(700);
+  return { answer: `Mock AI response: no model is connected. A real comparison for “${question}” would appear here.`, citations: paperIds.map((id) => ({ paper_id: id, title: mock.papers.find((p) => p.id === id)?.title ?? "Sample paper", page_number: 4, excerpt: "Illustrative excerpt, not from a real paper." })) };
 }

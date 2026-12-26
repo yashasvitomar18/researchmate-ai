@@ -3,8 +3,8 @@ import { clearToken } from "@/lib/api/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BookOpen, FileText, LayoutDashboard, LogOut, Menu, MessageSquare, Upload, X } from "lucide-react";
-const links = [["/dashboard", "Dashboard", LayoutDashboard], ["/upload", "Upload", Upload], ["/chat", "Research chat", MessageSquare], ["/summary", "Summary", FileText], ["/auth", "Sign out", LogOut]] as const;
+import { BookOpen, Columns3, FileText, LayoutDashboard, LogOut, Menu, MessageSquare, Upload, X } from "lucide-react";
+const links = [["/dashboard", "Dashboard", LayoutDashboard], ["/upload", "Upload", Upload], ["/chat", "Research chat", MessageSquare], ["/summary", "Summary", FileText], ["/compare", "Compare", Columns3], ["/auth", "Sign out", LogOut]] as const;
 export const Logo = () => <Link href="/" className="flex items-center gap-2 font-serif text-xl"><BookOpen aria-hidden className="text-silver" />ResearchMate AI</Link>;
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();

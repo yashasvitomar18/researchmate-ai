@@ -5,7 +5,7 @@ import { BookOpen, FileCheck, Files } from "lucide-react";
 import { AppShell } from "@/components/nav";
 import { EmptyState, ErrorState, GlassCard, LoadingState, PaperCard, StatCard } from "@/components/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { isMock, listPapers } from "@/lib/api";
+import { deletePaper, isMock, listPapers } from "@/lib/api";
 import { useAsync } from "@/hooks/use-async";
 export default function Dashboard() {
   const [q, setQ] = useState(""), [status, setStatus] = useState("All"), [fresh, setFresh] = useState(false), [sort, setSort] = useState("Newest");
@@ -22,7 +22,7 @@ export default function Dashboard() {
       <div className="flex flex-wrap gap-3"><input aria-label="Search papers" placeholder="Search title or author" value={q} onChange={(e) => setQ(e.target.value)} className="field !w-auto flex-1 basis-48" />
         <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)} className="field !w-auto"><option>All</option><option>Summarised</option><option>Unread</option></select>
         <select aria-label="Sort papers" value={sort} onChange={(e) => setSort(e.target.value)} className="field !w-auto"><option>Newest</option><option>Title</option></select></div>
-      {shown.length ? shown.map((p) => <PaperCard key={p.id} paper={p} />) : <EmptyState title="No matches" hint="Try another search or filter."><Button variant="ghost" onClick={() => { setQ(""); setStatus("All"); }}>Clear filters</Button></EmptyState>}</div>
+      {shown.length ? shown.map((p) => <PaperCard key={p.id} paper={p} onDelete={async () => { await deletePaper(p.id); retry(); }} />) : <EmptyState title="No matches" hint="Try another search or filter."><Button variant="ghost" onClick={() => { setQ(""); setStatus("All"); }}>Clear filters</Button></EmptyState>}</div>
       {isMock && <GlassCard><h2 className="mb-3 text-2xl">Recent activity</h2><ul className="space-y-3 text-sm text-mist"><li>Sample: summary viewed for Sparse Attention</li><li>Sample: question asked about Grounded Answers</li><li>Sample: Edge Devices paper added</li></ul></GlassCard>}</div>}
   </AppShell>;
 }

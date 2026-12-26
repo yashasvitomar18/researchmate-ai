@@ -16,10 +16,21 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://researchmate:${POSTGRES_PASSWORD}@db:5432/researchmate
     ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      retries: 12
     volumes: ["uploads:/srv/uploads"]
     depends_on:
       db:
         condition: service_healthy
+  web:
+    build:
+      context: ..
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000/api}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
 volumes:
   pgdata:
   uploads:
