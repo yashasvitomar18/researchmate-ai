@@ -1,0 +1,20 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+# python (future backend)
+.venv/
+venv/
+__pycache__/
+*.pyc
+# misc
+*.log
+.DS_Store

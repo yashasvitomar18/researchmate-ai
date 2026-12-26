@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@theme {
+  --color-espresso:#382820; --color-chocolate:#49352b; --color-mocha:#705545; --color-taupe:#a78b78;
+  --color-silver:#b9b9b7; --color-mist:#e8e5e1; --color-champagne:#f5f1ec; --color-charcoal:#262321;
+  --font-serif:"Fraunces Variable",Georgia,serif; --font-sans:"Manrope Variable",system-ui,sans-serif;
+}
+body{font-family:var(--font-sans);color:var(--color-champagne);min-height:100vh;background:radial-gradient(90rem 50rem at 85% -10%,#705545 0,transparent 60%),linear-gradient(160deg,#382820,#262321 70%) fixed}
+h1,h2,h3{font-family:var(--font-serif);letter-spacing:-.01em}
+:focus-visible{outline:2px solid var(--color-mist);outline-offset:2px}
+.glass{background:linear-gradient(145deg,rgb(232 229 225/.09),rgb(232 229 225/.035));border:1px solid rgb(185 185 183/.24);box-shadow:0 18px 40px -24px rgb(0 0 0/.7),inset 0 1px 0 rgb(245 241 236/.08);backdrop-filter:blur(14px)}
+h1,h2,h3{text-wrap:balance;line-height:1.2}
+p{text-wrap:pretty}
+.field:hover{border-color:rgb(185 185 183/.6)}
+.field:disabled{opacity:.5;cursor:not-allowed}
+select option{background:#262321}
+a,button,summary,.field,.glass{transition:background-color .2s,border-color .2s,transform .2s}
+.field{min-width:0;width:100%;border-radius:.5rem;border:1px solid rgb(185 185 183/.3);background:rgb(38 35 33/.6);padding:.65rem .8rem}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

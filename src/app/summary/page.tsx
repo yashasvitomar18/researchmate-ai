@@ -1,0 +1,37 @@
+"use client";
+import Link from "next/link";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { AppShell } from "@/components/nav";
+import { EmptyState, ErrorState, GlassCard, LoadingState } from "@/components/ui";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { useAsync } from "@/hooks/use-async";
+import { getPaper, isMock } from "@/lib/api";
+import type { ResearchPaper, Summary } from "@/lib/types";
+const cite = (p: ResearchPaper) => `${p.authors} (${p.year}). ${p.title}.${isMock ? " Fictional sample, not for citation." : ""}`;
+function download(p: ResearchPaper, s: Summary) {
+  const body = [`${isMock ? "SAMPLE SUMMARY (mock data)\n" : ""}${p.title}`, ...s.sections.map((x) => `${x.heading}\n${x.body}`), cite(p)].join("\n\n");
+  const url = URL.createObjectURL(new Blob([body], { type: "text/plain;charset=utf-8" }));
+  Object.assign(document.createElement("a"), { href: url, download: `summary-${p.id}.txt` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function View() {
+  const id = useSearchParams().get("paper") ?? "1";
+  const { data, error, loading, retry } = useAsync(() => getPaper(id), id);
+  if (loading) return <LoadingState label="Loading summary" />;
+  if (error) return <ErrorState message={error} retry={retry} />;
+  const back = <Link href="/dashboard" className={buttonVariants()}>Back to dashboard</Link>;
+  if (!data) return <EmptyState title="Paper not found" hint="Choose a paper from your library.">{back}</EmptyState>;
+  const { paper: p, summary } = data;
+  return <article className="max-w-3xl space-y-4">
+    <h2 className="text-2xl md:text-3xl">{p.title}</h2>
+    <p className="text-silver">{p.authors}, {p.year}. {p.pages} pages.{isMock && " Fictional sample paper."}</p>
+    {summary ? <><Button onClick={() => download(p, summary)}>Download summary</Button>
+      {summary.sections.map((x) => <GlassCard key={x.heading}><h3 className="text-xl">{x.heading}</h3><p className="mt-2 leading-relaxed text-mist">{x.body}</p></GlassCard>)}
+      <GlassCard><h3 className="text-xl">Citation information</h3><p className="mt-2 text-mist">{cite(p)}</p></GlassCard></>
+      : <EmptyState title="No summary yet" hint="This paper has not been summarised.">{back}</EmptyState>}
+  </article>;
+}
+export default function SummaryPage() {
+  return <AppShell title="Research summary"><Suspense fallback={<LoadingState />}><View /></Suspense></AppShell>;
+}
