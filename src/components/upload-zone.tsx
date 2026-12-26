@@ -7,7 +7,7 @@ import { isMock, uploadPaper } from "@/lib/api";
 const MAX = 20 * 1024 * 1024;
 export function UploadZone() {
   const [file, setFile] = useState<File | null>(null), [error, setError] = useState(""), [progress, setProgress] = useState(0), [drag, setDrag] = useState(false);
-  const [status, setStatus] = useState<"idle" | "uploading" | "success" | "error">("idle"), [fail, setFail] = useState(false);
+  const [status, setStatus] = useState<"idle" | "uploading" | "success" | "error">("idle"), [fail, setFail] = useState(false), [scanned, setScanned] = useState(false);
   const run = useRef(0);
   const reset = () => { run.current++; setFile(null); setProgress(0); setError(""); setStatus("idle"); };
   async function pick(f?: File) {
@@ -21,7 +21,7 @@ export function UploadZone() {
     if (!file) return;
     const id = ++run.current;
     setStatus("uploading"); setError(""); setProgress(0);
-    try { await uploadPaper(file, (p) => id === run.current && setProgress(p), fail); if (id === run.current) setStatus("success"); }
+    try { const paper = await uploadPaper(file, (p) => id === run.current && setProgress(p), fail); if (id === run.current) { setScanned(paper?.processing_status === "no_text"); setStatus("success"); } }
     catch (e) { if (id === run.current) { setStatus("error"); setError((e as Error).message); } }
   }
   return <div className="max-w-2xl space-y-4">
@@ -34,7 +34,7 @@ export function UploadZone() {
     {file && <div className="glass rounded-xl p-5">
       <p className="break-all font-semibold">{file.name}</p><p className="text-sm text-silver">{(file.size / 1048576).toFixed(2)} MB</p>
       <progress value={progress} max={100} aria-label="Upload progress" className="my-3 h-2 w-full accent-taupe" />
-      <p role="status" className="mb-3 text-sm">{status === "success" ? (isMock ? "Success (demo). The file stayed on your device and was not analysed." : "Upload complete.") : status === "error" ? "Upload failed." : `${isMock ? "Demo progress" : "Progress"}: ${progress}%`}</p>
+      <p role="status" className="mb-3 text-sm">{status === "success" ? (isMock ? "Success (demo). The file stayed on your device and was not analysed." : scanned ? "Uploaded, but no text was found. This looks like a scanned PDF." : "Upload complete.") : status === "error" ? "Upload failed." : `${isMock ? "Demo progress" : "Progress"}: ${progress}%`}</p>
       {isMock && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={fail} disabled={status === "uploading"} onChange={(e) => setFail(e.target.checked)} />Simulate a failed upload</label>}
       <div className="flex flex-wrap gap-3">{status === "success" ? <Link href="/dashboard" className={buttonVariants()}>Back to dashboard</Link> : <Button onClick={upload} disabled={status === "uploading"}>{status === "error" ? "Retry upload" : status === "uploading" ? "Uploading…" : "Upload"}</Button>}<Button variant="ghost" onClick={reset}>{status === "uploading" ? "Cancel" : "Remove file"}</Button></div>
     </div>}

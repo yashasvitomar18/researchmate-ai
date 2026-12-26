@@ -12,7 +12,7 @@ export function StatCard({ label, value, icon: Icon }: { label: string; value: n
 export function PaperCard({ paper }: { paper: ResearchPaper }) {
   return <GlassCard className="border-l-4 border-l-taupe hover:border-silver/60">
     <h3 className="text-lg">{paper.title}</h3>
-    <p className="mt-1 text-sm text-silver">{paper.authors}, {paper.year}. {paper.pages} pages. {paper.status}.</p>
+    <p className="mt-1 text-sm text-silver">{paper.authors}, {paper.year ?? "n.d."}. {paper.pages} pages. {paper.status}.</p>
     <div className="mt-3 flex gap-4 text-sm underline underline-offset-4"><Link href={`/summary?paper=${paper.id}`}>View summary</Link><Link href={`/chat?paper=${paper.id}`}>Open chat</Link></div>
   </GlassCard>;
 }

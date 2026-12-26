@@ -1,4 +1,5 @@
 "use client";
+import { clearToken } from "@/lib/api/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +9,7 @@ export const Logo = () => <Link href="/" className="flex items-center gap-2 font
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   return <nav aria-label="Main" className="grid gap-1">{links.map(([href, label, Icon]) =>
-    <Link key={href} href={href} onClick={onNavigate} aria-current={path === href ? "page" : undefined} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition hover:bg-mist/10 aria-[current=page]:bg-mist/15"><Icon aria-hidden size={18} />{label}</Link>)}</nav>;
+    <Link key={href} href={href} onClick={() => { if (href === "/auth") clearToken(); onNavigate?.(); }} aria-current={path === href ? "page" : undefined} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition hover:bg-mist/10 aria-[current=page]:bg-mist/15"><Icon aria-hidden size={18} />{label}</Link>)}</nav>;
 }
 export function Navbar() {
   return <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5"><Logo /><nav className="flex gap-5 text-sm"><Link href="/#features">Features</Link><Link href="/#how">How it works</Link><Link href="/auth">Sign in</Link></nav></header>;
