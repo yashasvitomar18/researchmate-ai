@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Db, owned
+from app.core.ratelimit import limit
 from app.models import Paper
 from app.schemas import PaperOut, StatusOut, SummaryOut
 from app.services import rag
@@ -12,7 +13,7 @@ from app.services.papers import create_paper, path_for
 router = APIRouter(prefix="/papers", tags=["papers"])
 
 
-@router.post("/upload", response_model=PaperOut, status_code=201)
+@router.post("/upload", response_model=PaperOut, status_code=201, dependencies=[limit("upload", 10)])
 def upload(file: UploadFile, db: Db, user: CurrentUser):
     return create_paper(db, user.id, file)
 
@@ -41,13 +42,13 @@ def status(paper_id: uuid.UUID, db: Db, user: CurrentUser):
     return rag.status(db, owned(db, Paper, paper_id, user))
 
 
-@router.post("/{paper_id}/process", response_model=StatusOut)
+@router.post("/{paper_id}/process", response_model=StatusOut, dependencies=[limit("process", 20)])
 def process(paper_id: uuid.UUID, db: Db, user: CurrentUser):
     paper = owned(db, Paper, paper_id, user)
     rag.index(db, paper)
     return rag.status(db, paper)
 
 
-@router.get("/{paper_id}/summary", response_model=SummaryOut)
+@router.get("/{paper_id}/summary", response_model=SummaryOut, dependencies=[limit("summary", 30)])
 def summary(paper_id: uuid.UUID, db: Db, user: CurrentUser):
     return rag.summarise(db, owned(db, Paper, paper_id, user))

@@ -80,3 +80,21 @@ def test_no_key(monkeypatch):
     h = login()
     paper = upload(h, paper_pdf()).json()
     assert client.get(f"/api/papers/{paper['id']}/summary", headers=h).status_code == 503
+
+
+def test_multi_paper(fake):
+    a, b = login(), login("b@example.com")
+    ids = [upload(a, paper_pdf(), n).json()["id"] for n in ("one.pdf", "two.pdf")]
+    body = {"paper_ids": ids, "question": "Which dataset?"}
+    assert client.post("/api/research/ask", headers=b, json=body).status_code == 404
+    assert fake["prompts"] == []
+    cites = client.post("/api/research/ask", headers=a, json=body).json()["citations"]
+    assert cites[0]["paper_id"] == ids[0] and cites[0]["page_number"] == 2 and cites[0]["title"] == "one"
+    assert '"paper": "two"' in fake["prompts"][-1]
+    assert client.post("/api/research/ask", headers=a, json={**body, "paper_ids": ids[:1]}).status_code == 422
+
+
+def test_login_rate_limit():
+    body = {"email": "x@example.com", "password": "password123"}
+    codes = [client.post("/api/auth/login", json=body).status_code for _ in range(11)]
+    assert codes == [401] * 10 + [429]

@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, Db, owned
 from app.models import ChatMessage, ChatSession, Paper
+from app.core.ratelimit import limit
 from app.schemas import MessageIn, MessageOut, SessionIn, SessionOut
 from app.services import rag
 
@@ -45,7 +46,7 @@ def delete(session_id: uuid.UUID, db: Db, user: CurrentUser):
 message_router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-@message_router.post("/{session_id}/message", response_model=MessageOut, status_code=201)
+@message_router.post("/{session_id}/message", response_model=MessageOut, status_code=201, dependencies=[limit("ai", 20)])
 def send(session_id: uuid.UUID, body: MessageIn, db: Db, user: CurrentUser):
     session = owned(db, ChatSession, session_id, user)
     paper = owned(db, Paper, session.paper_id, user)

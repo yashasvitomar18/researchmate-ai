@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from fpdf import FPDF
 
 from app.core.config import settings
+from app.core.ratelimit import hits
 from app.db.session import Base, engine
 from app.main import app
 
@@ -12,6 +13,7 @@ client = TestClient(app)
 @pytest.fixture(autouse=True)
 def clean(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    hits.clear()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
 
