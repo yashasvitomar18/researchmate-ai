@@ -1,47 +1,224 @@
 # ResearchMate AI
+
 Ask questions about your research papers and get answers with page citations.
 
 ## Features
-Accounts, private PDF library, deletion with confirmation, grounded chat with history and copy, structured summaries with keywords, side-by-side comparison, and questions across 2 to 5 papers. Without an API URL the frontend runs on labelled mock data.
 
-## Tech stack
-Next.js 16, TypeScript, Tailwind CSS 4, Framer Motion. FastAPI, PostgreSQL, SQLAlchemy, Alembic. PyMuPDF, LangChain splitters, Sentence Transformers, FAISS, Gemini.
+- User accounts and authentication
+- Private PDF library
+- Paper deletion with confirmation
+- Grounded AI chat with conversation history
+- Copy answers and view page-level citations
+- Structured paper summaries with keywords
+- Side-by-side research paper comparison
+- Ask questions across 2 to 5 papers
+- Labelled mock data when the backend API is not configured
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js 16, TypeScript, Tailwind CSS 4, Framer Motion |
+| Backend | FastAPI, Python, PostgreSQL |
+| Database & Migrations | SQLAlchemy, Alembic |
+| PDF Processing | PyMuPDF |
+| RAG & Retrieval | LangChain Splitters, Sentence Transformers, FAISS |
+| AI Model | Google Gemini |
 
 ## Architecture
-`src/` (UI, typed API layer) → `backend/app/api` (routes, auth, ownership) → `services` (PDF, retrieval, Gemini) → PostgreSQL and file storage.
+
+```text
+Frontend (src/)
+      |
+      v
+Typed API Layer
+      |
+      v
+Backend (FastAPI)
+      |
+      +---- API Routes & Authentication
+      |
+      +---- Paper Management & Ownership
+      |
+      v
+Services
+      |
+      +---- PDF Processing
+      |
+      +---- Retrieval Pipeline
+      |
+      +---- Gemini Integration
+      |
+      v
+PostgreSQL + File Storage
+```
 
 ## Installation
-Docker: `cd backend && cp .env.example .env`, edit it, `docker compose up --build`, open http://localhost:3000.
 
-Manual: PostgreSQL 16, Python 3.12, Node 22.
-1. `createdb researchmate` (with a matching user).
-2. In `backend/`: `pip install -r requirements-dev.txt`, `alembic upgrade head`, `uvicorn app.main:app`.
-3. In the root: set `NEXT_PUBLIC_API_URL=http://localhost:8000/api` in `.env.local`, `npm install`, `npm run dev`.
+### Option 1: Docker
 
-## Environment
+1. Navigate to the backend directory:
+
+   ```bash
+   cd backend
+   ```
+
+2. Create your environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Configure the required environment variables.
+
+4. Build and start the application:
+
+   ```bash
+   docker compose up --build
+   ```
+
+5. Open the frontend:
+
+   ```text
+   http://localhost:3000
+   ```
+
+### Option 2: Manual Setup
+
+**Prerequisites:**
+- PostgreSQL 16
+- Python 3.12
+- Node.js 22
+
+**1. Create the database**
+
+```bash
+createdb researchmate
+```
+
+Make sure the database user and credentials match your backend configuration.
+
+**2. Set up the backend**
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app
+```
+
+**3. Set up the frontend**
+
+In the project root, create a `.env.local` file and configure:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000/api
+```
+
+Then run:
+
+```bash
+npm install
+npm run dev
+```
+
+The frontend will be available at `http://localhost:3000`.
+
+## Environment Variables
+
 | Variable | Purpose |
 |---|---|
-| `SECRET_KEY` | Token signing, 32+ characters |
-| `DATABASE_URL`, `POSTGRES_PASSWORD` | Database |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | AI (backend only) |
-| `CORS_ORIGINS` | Comma-separated frontend origins; set to your domain in production |
-| `PUBLIC_API_URL` / `NEXT_PUBLIC_API_URL` | API address seen by the browser, fixed at build time |
+| `SECRET_KEY` | Token signing key (32+ characters) |
+| `DATABASE_URL` | PostgreSQL connection URL |
+| `POSTGRES_PASSWORD` | Database password |
+| `GEMINI_API_KEY` | Google Gemini API key (backend only) |
+| `GEMINI_MODEL` | Gemini model configuration |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `PUBLIC_API_URL` | Public API address |
+| `NEXT_PUBLIC_API_URL` | API address exposed to the browser; configured at build time |
 
-## API
-Interactive docs at `/docs`; health check at `/api/health`. Groups: `/api/auth`, `/api/papers`, `/api/chat`, `/api/research/ask`.
+For production, configure `CORS_ORIGINS` with your actual frontend domain.
 
-## RAG pipeline
-Text is extracted and cleaned per page, split into overlapping chunks that never cross pages, embedded once, and searched with a per-paper FAISS index. Gemini sees only retrieved excerpts and returns source numbers; citations are built from stored chunks. Citations can still be irrelevant, so check them. The comparison table reuses cached summaries.
+## API Documentation
+
+- Interactive API documentation: `/docs`
+- Health check: `/api/health`
+
+**API route groups:**
+
+- `/api/auth` — Authentication
+- `/api/papers` — Paper management
+- `/api/chat` — Chat and conversations
+- `/api/research/ask` — Research questions
+
+## RAG Pipeline
+
+ResearchMate AI uses a Retrieval-Augmented Generation (RAG) pipeline to answer questions using uploaded research papers.
+
+1. **PDF Extraction:** Text is extracted and cleaned page by page.
+2. **Chunking:** Text is divided into overlapping chunks while preserving page boundaries.
+3. **Embedding:** Text chunks are converted into vector embeddings.
+4. **Vector Search:** FAISS retrieves relevant chunks using a per-paper index.
+5. **Answer Generation:** Gemini generates answers using the retrieved excerpts.
+6. **Citations:** Page citations are constructed using stored chunk metadata.
+
+Although citations are generated from retrieved chunks, they may not always be relevant. Users should verify cited passages against the original paper.
+
+The paper comparison feature reuses cached summaries.
 
 ## Screenshots
-![Dashboard](docs/dashboard.png)
-![Compare (mock data)](docs/compare.png)
 
-## Tests
-`npm run lint && npm run build`; in `backend/`, `pytest` with `DATABASE_URL` pointing at a disposable database. Gemini and embeddings are faked.
+### Dashboard
 
-## Deployment notes
-Put both services behind HTTPS with a request size limit. Rate limits are in memory and per IP, so configure trusted proxy headers and use a shared store for multiple workers. Back up the database and uploads.
+![ResearchMate AI Dashboard](docs/dashboard.png)
 
-## Future improvements
-Background processing, pagination, profile and settings, onboarding, toasts, streaming, regenerate and follow-up suggestions, OCR, frontend tests.
+### Research Paper Comparison
+
+![ResearchMate AI Compare](docs/compare.png)
+
+*The comparison screenshot uses mock data.*
+
+## Testing
+
+**Frontend:**
+
+```bash
+npm run lint
+npm run build
+```
+
+**Backend:**
+
+Run tests from the `backend/` directory:
+
+```bash
+pytest
+```
+
+Use a disposable test database by configuring `DATABASE_URL`. Gemini API calls and embedding generation are faked during testing.
+
+## Deployment Notes
+
+- Deploy both services behind HTTPS.
+- Configure an appropriate request-size limit.
+- Rate limiting currently uses an in-memory, per-IP approach.
+- Configure trusted proxy headers correctly.
+- Use a shared rate-limit store when running multiple workers.
+- Back up the PostgreSQL database and uploaded files regularly.
+
+## Future Improvements
+
+- Background PDF processing
+- Pagination for papers and conversations
+- User profile and settings
+- Improved onboarding experience
+- Toast notifications
+- Streaming AI responses
+- Regenerate answers and follow-up suggestions
+- OCR support for scanned PDFs
+- Frontend automated tests
+
+---
+
+**Built by [Yashasvi Tomar](https://github.com/yashasvitomar18)**
+
