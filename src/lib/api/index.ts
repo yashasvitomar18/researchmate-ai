@@ -1,5 +1,5 @@
 import * as mock from "../mock";
-import type { ChatMessage, ResearchPaper, Summary, User } from "../types";
+import type { ChatMessage, Conversation, ResearchPaper, Summary, User } from "../types";
 import { ApiError, delay, isMock, json, request, setToken } from "./client";
 export { isMock };
 // Proposed FastAPI routes; adjust here when the backend exists.
@@ -13,15 +13,35 @@ export async function getPaper(id: string): Promise<{ paper: ResearchPaper; summ
     const url = `/papers/${encodeURIComponent(id)}`;
     const paper = await request<ResearchPaper>(url).catch(missing);
     if (!paper) return null;
-    const result = await request<{ summary: string }>(`${url}/summary`).catch(missing);
-    return { paper, summary: result && { paperId: id, sections: [{ heading: "Summary", body: result.summary }] } };
+    const result = await request<{ sections: Summary["sections"]; truncated: boolean }>(`${url}/summary`).catch(missing);
+    return { paper, summary: result && { paperId: id, sections: result.sections, truncated: result.truncated } };
   }
   await delay();
   const paper = mock.papers.find((p) => p.id === id);
   return paper ? { paper, summary: mock.summaries.find((s) => s.paperId === id) ?? null } : null;
 }
-export async function askPaper(paperId: string, question: string): Promise<ChatMessage> {
-  void paperId; // chat stays mocked until the AI phase adds a message endpoint
+type ApiMessage = { id: string; role: "user" | "assistant"; content: string; citations: { page_number: number; excerpt: string }[] };
+const toMessage = (m: ApiMessage): ChatMessage => ({ id: m.id, role: m.role === "user" ? "user" : "ai", text: m.content, citations: m.citations.map((c) => ({ page: c.page_number, section: "uploaded paper", excerpt: c.excerpt })) });
+type ApiSession = { id: string; paper_id: string; title: string };
+const toConversation = (s: ApiSession, messages: ChatMessage[] = []): Conversation => ({ id: s.id, paperId: s.paper_id, title: s.title, messages });
+export async function listConversations(): Promise<Conversation[]> {
+  if (isMock) return [];
+  const sessions = await request<ApiSession[]>("/chat/sessions");
+  return Promise.all(sessions.map(async (s) => toConversation(s, (await request<ApiMessage[]>(`/chat/sessions/${s.id}/messages`)).map(toMessage))));
+}
+export async function createConversation(paperId: string): Promise<Conversation> {
+  if (isMock) return { id: crypto.randomUUID(), paperId, title: "New chat", messages: [] };
+  return toConversation(await request<ApiSession>("/chat/sessions", json({ paper_id: paperId })));
+}
+export async function deleteConversation(id: string): Promise<void> {
+  if (!isMock) await request(`/chat/sessions/${id}`, { method: "DELETE" });
+}
+export const processPaper = (id: string) => request(`/papers/${id}/process`, { method: "POST" });
+export async function askPaper(conversationId: string, paperId: string, question: string): Promise<ChatMessage> {
+  if (!isMock) {
+    await processPaper(paperId); // no-op when already indexed
+    return toMessage(await request<ApiMessage>(`/chat/${conversationId}/message`, json({ content: question })));
+  }
   await delay(900);
   return { id: crypto.randomUUID(), role: "ai", text: `Mock AI response: no model or PDF is connected. A real answer to “${question}” would appear here.`, citations: [{ page: 4, section: "Method (sample)", excerpt: "Illustrative excerpt, not from a real paper." }] };
 }

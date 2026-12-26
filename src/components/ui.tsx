@@ -12,7 +12,7 @@ export function StatCard({ label, value, icon: Icon }: { label: string; value: n
 export function PaperCard({ paper }: { paper: ResearchPaper }) {
   return <GlassCard className="border-l-4 border-l-taupe hover:border-silver/60">
     <h3 className="text-lg">{paper.title}</h3>
-    <p className="mt-1 text-sm text-silver">{paper.authors}, {paper.year ?? "n.d."}. {paper.pages} pages. {paper.status}.</p>
+    <p className="mt-1 text-sm text-silver">{paper.authors}, {paper.year ?? "n.d."}. {paper.pages} pages. {paper.status}.{paper.indexed !== undefined && (paper.processing_status === "no_text" ? " No readable text." : paper.indexed ? " Ready for chat." : " Not yet indexed.")}</p>
     <div className="mt-3 flex gap-4 text-sm underline underline-offset-4"><Link href={`/summary?paper=${paper.id}`}>View summary</Link><Link href={`/chat?paper=${paper.id}`}>Open chat</Link></div>
   </GlassCard>;
 }
@@ -23,7 +23,7 @@ export function ChatMessage({ message: m }: { message: Message }) {
   const me = m.role === "user";
   return <li className={`flex gap-3 ${me ? "flex-row-reverse" : ""}`}>
     <span className="grid size-9 shrink-0 place-items-center rounded-full border border-silver/40 text-xs">{me ? "You" : "AI"}</span>
-    <div className={`min-w-0 max-w-[75ch] break-words rounded-xl p-3.5 ${me ? "bg-mocha" : "glass"}`}><p>{m.text}</p>{m.citations?.map((c) => <CitationCard key={c.page} citation={c} />)}</div>
+    <div className={`min-w-0 max-w-[75ch] break-words rounded-xl p-3.5 ${me ? "bg-mocha" : "glass"}`}><p>{m.text}</p>{m.citations?.map((c, i) => <CitationCard key={i} citation={c} />)}</div>
   </li>;
 }
 export function EmptyState({ title, hint, children }: { title: string; hint: string; children?: React.ReactNode }) {

@@ -18,7 +18,7 @@ function download(p: ResearchPaper, s: Summary) {
 function View() {
   const id = useSearchParams().get("paper") ?? "1";
   const { data, error, loading, retry } = useAsync(() => getPaper(id), id);
-  if (loading) return <LoadingState label="Loading summary" />;
+  if (loading) return <LoadingState label={isMock ? "Loading summary" : "Preparing summary. The first time can take a minute"} />;
   if (error) return <ErrorState message={error} retry={retry} />;
   const back = <Link href="/dashboard" className={buttonVariants()}>Back to dashboard</Link>;
   if (!data) return <EmptyState title="Paper not found" hint="Choose a paper from your library.">{back}</EmptyState>;
@@ -26,6 +26,7 @@ function View() {
   return <article className="max-w-3xl space-y-4">
     <h2 className="text-2xl md:text-3xl">{p.title}</h2>
     <p className="text-silver">{p.authors}, {p.year ?? "n.d."}. {p.pages} pages.{isMock && " Fictional sample paper."}</p>
+    {summary?.truncated && <p role="status" className="text-red-200">This paper is long, so the summary covers only its first part.</p>}
     {summary ? <><Button onClick={() => download(p, summary)}>Download summary</Button>
       {summary.sections.map((x) => <GlassCard key={x.heading}><h3 className="text-xl">{x.heading}</h3><p className="mt-2 leading-relaxed text-mist">{x.body}</p></GlassCard>)}
       <GlassCard><h3 className="text-xl">Citation information</h3><p className="mt-2 text-mist">{cite(p)}</p></GlassCard></>
