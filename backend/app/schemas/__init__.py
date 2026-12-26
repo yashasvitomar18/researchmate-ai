@@ -47,6 +47,12 @@ class PaperOut(Out):
     created_at: datetime
     summary: str | None = Field(default=None, exclude=True)
 
+    index_signature: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    def indexed(self) -> bool:
+        return self.index_signature is not None
+
     @computed_field
     def status(self) -> str:
         return "Summarised" if self.summary else "Unread"
@@ -77,6 +83,22 @@ class MessageOut(Out):
     citations: list[CitationOut]
 
 
+class Section(BaseModel):
+    heading: str
+    body: str
+
+
 class SummaryOut(BaseModel):
     paper_id: uuid.UUID
-    summary: str
+    sections: list[Section]
+    truncated: bool
+
+
+class StatusOut(BaseModel):
+    paper_id: uuid.UUID
+    status: str  # no_text | not_indexed | ready
+    chunks: int
+
+
+class MessageIn(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)

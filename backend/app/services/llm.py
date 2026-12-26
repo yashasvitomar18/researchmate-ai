@@ -1,0 +1,31 @@
+from typing import TypeVar
+
+import httpx
+from fastapi import HTTPException
+from google import genai
+from google.genai import errors, types
+from pydantic import BaseModel
+
+from app.core.config import settings
+
+T = TypeVar("T", bound=BaseModel)
+
+
+def generate(system: str, prompt: str, schema: type[T]) -> T:
+    if not settings.gemini_api_key:
+        raise HTTPException(503, "AI is not configured. Set GEMINI_API_KEY on the server.")
+    try:
+        with genai.Client(api_key=settings.gemini_api_key.get_secret_value(),
+                          http_options=types.HttpOptions(timeout=settings.gemini_timeout_seconds * 1000)) as client:
+            response = client.models.generate_content(
+                model=settings.gemini_model, contents=prompt,
+                config=types.GenerateContentConfig(system_instruction=system, response_mime_type="application/json", response_schema=schema))
+        return schema.model_validate_json(response.text or "")
+    except errors.APIError as exc:
+        if exc.code == 429:
+            raise HTTPException(429, "The AI service is rate limited. Try again shortly.") from exc
+        raise HTTPException(502, "The AI service returned an error.") from exc
+    except httpx.TimeoutException as exc:
+        raise HTTPException(504, "The AI service timed out.") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, "The AI service gave no usable response.") from exc

@@ -5,7 +5,8 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Db, owned
 from app.models import Paper
-from app.schemas import PaperOut, SummaryOut
+from app.schemas import PaperOut, StatusOut, SummaryOut
+from app.services import rag
 from app.services.papers import create_paper, path_for
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -32,11 +33,21 @@ def delete_paper(paper_id: uuid.UUID, db: Db, user: CurrentUser):
     db.delete(paper)
     db.commit()
     path_for(paper.stored_name).unlink(missing_ok=True)
+    rag.forget(paper_id)
+
+
+@router.get("/{paper_id}/status", response_model=StatusOut)
+def status(paper_id: uuid.UUID, db: Db, user: CurrentUser):
+    return rag.status(db, owned(db, Paper, paper_id, user))
+
+
+@router.post("/{paper_id}/process", response_model=StatusOut)
+def process(paper_id: uuid.UUID, db: Db, user: CurrentUser):
+    paper = owned(db, Paper, paper_id, user)
+    rag.index(db, paper)
+    return rag.status(db, paper)
 
 
 @router.get("/{paper_id}/summary", response_model=SummaryOut)
 def summary(paper_id: uuid.UUID, db: Db, user: CurrentUser):
-    paper = owned(db, Paper, paper_id, user)
-    if not paper.summary:  # generation arrives with the AI phase
-        raise HTTPException(404, "No summary has been generated for this paper")
-    return SummaryOut(paper_id=paper.id, summary=paper.summary)
+    return rag.summarise(db, owned(db, Paper, paper_id, user))

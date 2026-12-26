@@ -56,7 +56,6 @@ def test_papers_and_isolation():
     assert client.get("/api/papers", headers=b).json() == []
     assert client.get(url, headers=b).status_code == 404
     assert client.delete(url, headers=b).status_code == 404
-    assert client.get(url + "/summary", headers=a).status_code == 404
     assert client.post("/api/chat/sessions", headers=b, json={"paper_id": paper["id"]}).status_code == 404
     s = client.post("/api/chat/sessions", headers=a, json={"paper_id": paper["id"]}).json()
     assert client.get(f"/api/chat/sessions/{s['id']}/messages", headers=a).json() == []

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models import Chunk, Paper
 from app.services.pdf import PdfError, extract
-from app.utils.text import split_text
+from app.utils.text import split_pages
 
 
 def path_for(stored_name: str) -> Path:
@@ -30,7 +30,7 @@ def create_paper(db: Session, user_id: uuid.UUID, file: UploadFile) -> Paper:
     path.write_bytes(data)
     try:
         doc = extract(path)
-        pieces = [(number, part) for number, text in enumerate(doc.pages, 1) for part in split_text(text)]
+        pieces = split_pages(doc.pages)
         paper = Paper(
             user_id=user_id, title=doc.title or name[:-4] or "Untitled", authors=doc.authors or "Unknown authors",
             pages=len(doc.pages), filename=name, stored_name=stored, size_bytes=len(data),

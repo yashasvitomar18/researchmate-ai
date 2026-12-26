@@ -1,0 +1,82 @@
+import numpy as np
+import pytest
+from fpdf import FPDF
+
+from app.services import embeddings, llm, rag
+from app.utils.text import split_pages
+from tests.test_api import clean, client, login, upload  # noqa: F401
+
+WORDS = ["dataset", "method", "limitation", "banana"]
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    calls = {"encode": 0, "prompts": [], "answerable": True}
+
+    def encode(texts):
+        calls["encode"] += 1
+        m = np.array([[t.lower().count(w) + 0.01 for w in WORDS] for t in texts], dtype="float32")
+        return m / np.linalg.norm(m, axis=1, keepdims=True)
+
+    def generate(system, prompt, schema):
+        calls["prompts"].append(prompt)
+        if schema is rag.Answer:
+            return rag.Answer(answerable=calls["answerable"], answer="Grounded", sources=[1, 99])
+        return rag.PaperSummary(**{k: "" if k == "dataset" else "x" for k in rag.SECTIONS})
+
+    monkeypatch.setattr(embeddings, "encode", encode)
+    monkeypatch.setattr(llm, "generate", generate)
+    return calls
+
+
+def paper_pdf():
+    doc = FPDF()
+    doc.set_font("helvetica", size=12)
+    for text in ["The method is sparse attention.", "The dataset is a public corpus.", "One limitation is size."]:
+        doc.add_page()
+        doc.cell(text=text)
+    return bytes(doc.output())
+
+
+def test_chunk_pages():
+    chunks = split_pages(["a " * 900, "", "end"])
+    assert {page for page, _ in chunks} == {1, 3} and all(len(t) <= 1000 for _, t in chunks)
+
+
+def test_rag_flow(fake):
+    a, b = login(), login("b@example.com")
+    paper = upload(a, paper_pdf()).json()
+    url = f"/api/papers/{paper['id']}"
+    assert client.get(url + "/status", headers=a).json()["status"] == "not_indexed"
+    assert client.post(url + "/process", headers=a).json()["status"] == "ready"
+    client.post(url + "/process", headers=a)
+    assert fake["encode"] == 1
+    for path in ("/status", "/summary"):
+        assert client.get(url + path, headers=b).status_code == 404
+    assert client.post(url + "/process", headers=b).status_code == 404
+
+    sid = client.post("/api/chat/sessions", headers=a, json={"paper_id": paper["id"]}).json()["id"]
+    send = f"/api/chat/{sid}/message"
+    assert client.post(send, headers=b, json={"content": "hi"}).status_code == 404
+    reply = client.post(send, headers=a, json={"content": "Which dataset?"}).json()
+    assert [c["page_number"] for c in reply["citations"]] == [2]
+    fake["answerable"] = False
+    reply = client.post(send, headers=a, json={"content": "And how big?"}).json()
+    assert reply["content"] == rag.NOT_FOUND and reply["citations"] == []
+    assert "Which dataset?" in fake["prompts"][-1]
+    history = client.get(f"/api/chat/sessions/{sid}/messages", headers=a).json()
+    assert [m["role"] for m in history] == ["user", "assistant"] * 2
+
+    first = client.get(url + "/summary", headers=a).json()
+    calls = len(fake["prompts"])
+    assert client.get(url + "/summary", headers=a).json() == first and len(fake["prompts"]) == calls
+    assert first["sections"][3]["body"] == rag.MISSING
+    assert client.delete(f"/api/chat/sessions/{sid}", headers=a).status_code == 204
+    assert client.delete(url, headers=a).status_code == 204
+
+
+def test_no_key(monkeypatch):
+    monkeypatch.setattr(llm.settings, "gemini_api_key", None)
+    h = login()
+    paper = upload(h, paper_pdf()).json()
+    assert client.get(f"/api/papers/{paper['id']}/summary", headers=h).status_code == 503

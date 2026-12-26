@@ -6,7 +6,8 @@ from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, Db, owned
 from app.models import ChatMessage, ChatSession, Paper
-from app.schemas import MessageOut, SessionIn, SessionOut
+from app.schemas import MessageIn, MessageOut, SessionIn, SessionOut
+from app.services import rag
 
 router = APIRouter(prefix="/chat/sessions", tags=["chat"])
 
@@ -33,3 +34,19 @@ def messages(session_id: uuid.UUID, db: Db, user: CurrentUser):
     query = (select(ChatMessage).where(ChatMessage.session_id == session_id)
              .options(selectinload(ChatMessage.citations)).order_by(ChatMessage.created_at))
     return db.scalars(query).all()
+
+
+@router.delete("/{session_id}", status_code=204)
+def delete(session_id: uuid.UUID, db: Db, user: CurrentUser):
+    db.delete(owned(db, ChatSession, session_id, user))
+    db.commit()
+
+
+message_router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+@message_router.post("/{session_id}/message", response_model=MessageOut, status_code=201)
+def send(session_id: uuid.UUID, body: MessageIn, db: Db, user: CurrentUser):
+    session = owned(db, ChatSession, session_id, user)
+    paper = owned(db, Paper, session.paper_id, user)
+    return rag.answer(db, session, paper, body.content.strip())

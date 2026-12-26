@@ -21,6 +21,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","
                    allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
 for module in (auth, papers, chat):
     app.include_router(module.router, prefix="/api")
+app.include_router(chat.message_router, prefix="/api")
 
 
 @app.get("/api/health")

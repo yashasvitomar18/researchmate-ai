@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import ForeignKey, LargeBinary, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -34,6 +34,7 @@ class Paper(Entity, Base):
     size_bytes: Mapped[int]
     processing_status: Mapped[str] = mapped_column(String(20))  # ready | no_text
     summary: Mapped[str | None] = mapped_column(Text)
+    index_signature: Mapped[str | None] = mapped_column(String(200))
     chunks: Mapped[list["Chunk"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -44,6 +45,7 @@ class Chunk(Entity, Base):
     page_number: Mapped[int]
     chunk_index: Mapped[int]
     content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
 
 
 class ChatSession(Entity, Base):
@@ -64,6 +66,7 @@ class ChatMessage(Entity, Base):
 class Citation(Entity, Base):
     __tablename__ = "citations"
     message_id: Mapped[uuid.UUID] = fk("chat_messages.id")
-    chunk_id: Mapped[uuid.UUID] = fk("document_chunks.id")
+    # SET NULL keeps old citations (page + excerpt) when a paper is re-indexed
+    chunk_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_chunks.id", ondelete="SET NULL"), index=True)
     page_number: Mapped[int]
     excerpt: Mapped[str] = mapped_column(Text)
