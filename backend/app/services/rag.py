@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models import ChatMessage, ChatSession, Chunk, Citation, Paper
 from app.services import embeddings, llm
-from app.services.papers import path_for
+from app.services.papers import stored_file
 from app.services.pdf import PdfError, extract
 from app.utils.text import split_pages
 
@@ -51,9 +51,7 @@ def signature() -> str:
 
 
 def _pages(paper: Paper) -> list[str]:
-    path = path_for(paper.stored_name)
-    if not path.is_file():
-        raise HTTPException(422, "The stored PDF is no longer on the server. Delete this paper and upload it again.")
+    path = stored_file(paper)
     try:
         return extract(path).pages
     except PdfError as exc:

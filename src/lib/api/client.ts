@@ -21,11 +21,7 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
-
-export async function request<T>(
-  path: string,
-  init: RequestInit = {}
-): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}, asBlob = false): Promise<T> {
   const headers = new Headers(init.headers);
 
   const token = sessionStorage.getItem(TOKEN);
@@ -64,10 +60,7 @@ export async function request<T>(
       res.status
     );
   }
-
-  return (
-    res.status === 204 ? undefined : await res.json()
-  ) as T;
+  return (res.status === 204 ? undefined : asBlob ? await res.blob() : await res.json()) as T;
 }
 
 export const json = (body: unknown): RequestInit => ({

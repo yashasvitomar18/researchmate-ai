@@ -6,7 +6,7 @@ import { AppShell } from "@/components/nav";
 import { EmptyState, ErrorState, GlassCard, LoadingState } from "@/components/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAsync } from "@/hooks/use-async";
-import { getPaper, isMock } from "@/lib/api";
+import { getPaper, isMock, listPapers } from "@/lib/api";
 import type { ResearchPaper, Summary } from "@/lib/types";
 const cite = (p: ResearchPaper) => `${p.authors} (${p.year ?? "n.d."}). ${p.title}.${isMock ? " Fictional sample, not for citation." : ""}`;
 function download(p: ResearchPaper, s: Summary) {
@@ -16,12 +16,15 @@ function download(p: ResearchPaper, s: Summary) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function View() {
-  const id = useSearchParams().get("paper") ?? "1";
-  const { data, error, loading, retry } = useAsync(() => getPaper(id), id);
+  const wanted = useSearchParams().get("paper");
+  const { data, error, loading, retry } = useAsync(async () => {
+    const id = wanted ?? (await listPapers())[0]?.id; // the sidebar link opens the newest paper
+    return id ? getPaper(id) : null;
+  }, wanted ?? "newest");
   if (loading) return <LoadingState label={isMock ? "Loading summary" : "Preparing summary. The first time can take a minute"} />;
   if (error) return <ErrorState message={error} retry={retry} />;
   const back = <Link href="/dashboard" className={buttonVariants()}>Back to dashboard</Link>;
-  if (!data) return <EmptyState title="Paper not found" hint="Choose a paper from your library.">{back}</EmptyState>;
+  if (!data) return <EmptyState title={wanted ? "Paper not found" : "No papers yet"} hint={wanted ? "Choose a paper from your library." : "Upload a paper to see its summary."}>{back}</EmptyState>;
   const { paper: p, summary } = data;
   return <article className="max-w-3xl space-y-4">
     <h2 className="text-2xl md:text-3xl">{p.title}</h2>

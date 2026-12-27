@@ -5,6 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { FileText, type LucideIcon } from "lucide-react";
 import type { ChatMessage as Message, Citation, ResearchPaper } from "@/lib/types";
 import Link from "next/link";
+import { ShowOnPage } from "./show-on-page";
 export function GlassCard({ className, ...p }: React.ComponentProps<"section">) {
   return <section className={twMerge("glass rounded-xl p-5", className)} {...p} />;
 }
@@ -22,15 +23,15 @@ export function PaperCard({ paper, onDelete }: { paper: ResearchPaper; onDelete:
     {error && <p role="alert" className="mt-2 text-sm text-red-200">{error}</p>}
   </GlassCard>;
 }
-export function CitationCard({ citation: c }: { citation: Citation }) {
-  return <details className="mt-2 rounded-lg border border-silver/30 bg-charcoal/50 p-3 text-sm"><summary className="cursor-pointer">Page {c.page}, {c.section}</summary><p className="mt-2 text-silver">{c.excerpt}</p></details>;
+export function CitationCard({ citation: c, paperId }: { citation: Citation; paperId?: string }) {
+  return <details className="mt-2 rounded-lg border border-silver/30 bg-charcoal/50 p-3 text-sm"><summary className="cursor-pointer">Page {c.page}, {c.section}</summary><p className="mt-2 text-silver">{c.excerpt}</p>{paperId && <ShowOnPage paperId={paperId} page={c.page} quote={c.excerpt} />}</details>;
 }
-export function ChatMessage({ message: m }: { message: Message }) {
+export function ChatMessage({ message: m, paperId }: { message: Message; paperId?: string }) {
   const me = m.role === "user";
   const [copied, setCopied] = useState(false);
   return <li className={`flex gap-3 ${me ? "flex-row-reverse" : ""}`}>
     <span className="grid size-9 shrink-0 place-items-center rounded-full border border-silver/40 text-xs">{me ? "You" : "AI"}</span>
-    <div className={`min-w-0 max-w-[75ch] break-words rounded-xl p-3.5 ${me ? "bg-mocha" : "glass"}`}><p className="whitespace-pre-wrap">{m.text}</p>{!me && <button type="button" className="mt-2 text-xs underline" onClick={() => navigator.clipboard?.writeText(m.text).then(() => setCopied(true))}>{copied ? "Copied" : "Copy answer"}</button>}{m.citations?.map((c, i) => <CitationCard key={i} citation={c} />)}</div>
+    <div className={`min-w-0 max-w-[75ch] break-words rounded-xl p-3.5 ${me ? "bg-mocha" : "glass"}`}><p className="whitespace-pre-wrap">{m.text}</p>{!me && <button type="button" className="mt-2 text-xs underline" onClick={() => navigator.clipboard?.writeText(m.text).then(() => setCopied(true))}>{copied ? "Copied" : "Copy answer"}</button>}{m.citations?.map((c, i) => <CitationCard key={i} citation={c} paperId={paperId} />)}</div>
   </li>;
 }
 export function EmptyState({ title, hint, children }: { title: string; hint: string; children?: React.ReactNode }) {

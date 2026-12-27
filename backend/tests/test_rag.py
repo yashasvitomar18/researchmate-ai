@@ -115,7 +115,8 @@ def test_deployment_behaviour(fake, tmp_path):
     rag.forget(uuid.UUID(paper["id"]))
     sid = client.post("/api/chat/sessions", headers=h, json={"paper_id": paper["id"]}).json()["id"]
     assert client.post(f"/api/chat/{sid}/message", headers=h, json={"content": "dataset?"}).status_code == 201
-    assert "no longer on the server" in client.get(url + "/summary", headers=h).json()["detail"]
+    assert client.get(url + "/summary", headers=h).status_code == 200  # restored from the database
+    assert list(tmp_path.iterdir())
     assert client.get("/api/health/ready").status_code == 200
     assert Settings.use_psycopg("postgres://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
 

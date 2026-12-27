@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { AppShell } from "@/components/nav";
 import { EmptyState, ErrorState, GlassCard, LoadingState } from "@/components/ui";
+import { ShowOnPage } from "@/components/show-on-page";
 import { Button } from "@/components/ui/button";
 import { useAsync } from "@/hooks/use-async";
 import { askAcross, getPaper, isMock, listPapers } from "@/lib/api";
@@ -36,7 +37,7 @@ export default function Compare() {
         <tbody>{(headings.length ? headings : ["Summary"]).map((h) => <tr key={h} className="border-t border-silver/20 align-top"><th scope="row" className="p-3">{h}</th>{rows.map((r) => <td key={r.id} className="p-3 text-mist">{r.summary?.sections.find((s) => s.heading === h)?.body ?? "Not available"}</td>)}</tr>)}</tbody></table></GlassCard>}
       <GlassCard><h2 className="mb-3 text-2xl">Ask across papers</h2><div className="mb-3 flex flex-wrap gap-2">{presets.map((q) => <Button key={q} variant="ghost" disabled={!ready} onClick={() => ask(q)}>{q}</Button>)}</div>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (ready && question.trim().length >= 3) void ask(question.trim()); }}><input aria-label="Question for selected papers" value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} className="field" placeholder="Ask about the selected papers" /><Button type="submit" disabled={!ready || question.trim().length < 3}>Ask</Button></form>
-        {reply && <div aria-live="polite" className="mt-4"><p className="whitespace-pre-wrap">{reply.answer}</p>{reply.citations.map((c, i) => <details key={i} className="mt-2 rounded-lg border border-silver/30 p-3 text-sm"><summary className="cursor-pointer">{c.title}, page {c.page_number}</summary><p className="mt-2 text-silver">{c.excerpt}</p></details>)}</div>}</GlassCard>
+        {reply && <div aria-live="polite" className="mt-4"><p className="whitespace-pre-wrap">{reply.answer}</p>{reply.citations.map((c, i) => <details key={i} className="mt-2 rounded-lg border border-silver/30 p-3 text-sm"><summary className="cursor-pointer">{c.title}, page {c.page_number}</summary><p className="mt-2 text-silver">{c.excerpt}</p><ShowOnPage paperId={c.paper_id} page={c.page_number} quote={c.excerpt} /></details>)}</div>}</GlassCard>
       {busy && <LoadingState label={busy} />}
       {failure && <p role="alert" className="text-red-200">{failure}</p>}
     </div>}

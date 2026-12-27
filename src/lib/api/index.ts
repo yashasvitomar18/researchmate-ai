@@ -1,5 +1,5 @@
 import * as mock from "../mock";
-import type { ChatMessage, Conversation, CrossAnswer, ResearchPaper, Summary, User } from "../types";
+import type { ChatMessage, Conversation, PaperCheck, Requirement, CrossAnswer, ResearchPaper, Summary, User } from "../types";
 import { ApiError, delay, isMock, json, request, setToken } from "./client";
 export { isMock };
 // Proposed FastAPI routes; adjust here when the backend exists.
@@ -76,3 +76,10 @@ export async function askAcross(paperIds: string[], question: string): Promise<C
   await delay(700);
   return { answer: `Mock AI response: no model is connected. A real comparison for “${question}” would appear here.`, citations: paperIds.map((id) => ({ paper_id: id, title: mock.papers.find((p) => p.id === id)?.title ?? "Sample paper", page_number: 4, excerpt: "Illustrative excerpt, not from a real paper." })) };
 }
+export async function checkDesign(paperIds: string[], requirements: Requirement[]): Promise<PaperCheck[]> {
+  if (!isMock) return request("/research/check", json({ paper_ids: paperIds, requirements }));
+  await delay(700);
+  return paperIds.map((id) => ({ paper_id: id, title: mock.papers.find((p) => p.id === id)?.title ?? "Sample paper", results: requirements.map((r) => ({ requirement: r.name, verdict: "not_stated" as const, reason: "Mock mode: no document is read. Connect the backend to check real PDFs.", value: "", page: null, quote: "", label: "" })) }));
+}
+export const pageImage = (paperId: string, page: number, quote: string, label = "") =>
+  request<Blob>(`/papers/${paperId}/pages/${page}?${new URLSearchParams({ quote: quote.slice(0, 400), label })}`, {}, true);

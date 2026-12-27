@@ -42,10 +42,18 @@ class Paper(Entity, Base):
     summary: Mapped[str | None] = mapped_column(Text)
     index_signature: Mapped[str | None] = mapped_column(String(200))
 
+    file: Mapped["PaperFile | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
     chunks: Mapped[list["Chunk"]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True
     )
+
+
+class PaperFile(Base):
+    """The PDF itself, so it survives hosts that wipe their disk. Kept apart so listing stays light."""
+    __tablename__ = "paper_files"
+    paper_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("research_papers.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class Chunk(Entity, Base):

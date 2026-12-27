@@ -238,3 +238,6 @@ Production configuration includes HTTPS, frontend-backend CORS configuration, en
 **Built by [Yashasvi Tomar](https://github.com/yashasvitomar18)**
 
 [GitHub Repository](https://github.com/yashasvitomar18/researchmate-ai) · [Live Demo](https://researchmate-ai-theta-sandy.vercel.app/)
+
+## Design check
+State requirements, pick datasheets and get pass, fail, unverified or not stated for each. Gemini only locates values; code confirms each number is on the cited page and compares it. "Show on page" highlights the evidence. Test conditions are not checked.

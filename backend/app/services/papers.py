@@ -5,13 +5,26 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import Chunk, Paper
+from app.models import Chunk, Paper, PaperFile
 from app.services.pdf import PdfError, extract
 from app.utils.text import split_pages
 
 
 def path_for(stored_name: str) -> Path:
     return Path(settings.upload_dir) / stored_name
+
+
+def stored_file(paper: Paper) -> Path:
+    """The PDF on disk, restored from the database if the disk was wiped."""
+    path = path_for(paper.stored_name)
+    if not path.is_file():
+        if not paper.file:
+            raise HTTPException(422, "The stored PDF is no longer on the server. Delete this paper and upload it again.")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        temp.write_bytes(paper.file.data)
+        temp.replace(path)  # atomic, so readers never see half a file
+    return path
 
 
 def create_paper(db: Session, user_id: uuid.UUID, file: UploadFile) -> Paper:
@@ -35,6 +48,7 @@ def create_paper(db: Session, user_id: uuid.UUID, file: UploadFile) -> Paper:
             user_id=user_id, title=doc.title or name[:-4] or "Untitled", authors=doc.authors or "Unknown authors",
             pages=len(doc.pages), filename=name, stored_name=stored, size_bytes=len(data),
             processing_status="ready" if pieces else "no_text",  # no_text: likely a scan
+            file=PaperFile(data=data),
             chunks=[Chunk(page_number=n, chunk_index=i, content=c) for i, (n, c) in enumerate(pieces)],
         )
         db.add(paper)

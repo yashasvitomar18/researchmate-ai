@@ -6,3 +6,6 @@ export interface ChatMessage { id: string; role: "user" | "ai"; text: string; ci
 export interface Conversation { id: string; paperId: string; title: string; messages: ChatMessage[] }
 export interface Summary { paperId: string; sections: { heading: string; body: string }[]; truncated?: boolean }
 export interface CrossAnswer { answer: string; citations: { paper_id: string; title: string; page_number: number; excerpt: string }[] }
+export interface Requirement { name: string; operator: "at_most" | "at_least" | "includes"; value: string; unit: string }
+export interface CheckResult { requirement: string; verdict: "pass" | "fail" | "unverified" | "not_stated"; reason: string; value: string; page: number | null; quote: string; label: string }
+export interface PaperCheck { paper_id: string; title: string; results: CheckResult[] }
