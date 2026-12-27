@@ -222,3 +222,7 @@ Use a disposable test database by configuring `DATABASE_URL`. Gemini API calls a
 
 **Built by [Yashasvi Tomar](https://github.com/yashasvitomar18)**
 
+
+## Deployment
+
+Not deployed yet. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the Vercel and Render steps and free-tier limitations.

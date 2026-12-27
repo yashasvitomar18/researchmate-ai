@@ -1,7 +1,12 @@
+import uuid
+from contextlib import contextmanager
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from fpdf import FPDF
 
+from app.core.config import Settings
 from app.services import embeddings, llm, rag
 from app.utils.text import split_pages
 from tests.test_api import clean, client, login, upload  # noqa: F401
@@ -98,3 +103,36 @@ def test_login_rate_limit():
     body = {"email": "x@example.com", "password": "password123"}
     codes = [client.post("/api/auth/login", json=body).status_code for _ in range(11)]
     assert codes == [401] * 10 + [429]
+
+
+def test_deployment_behaviour(fake, tmp_path):
+    h = login()
+    paper = upload(h, paper_pdf()).json()
+    url = f"/api/papers/{paper['id']}"
+    client.post(url + "/process", headers=h)
+    for file in tmp_path.iterdir():
+        file.unlink()  # a restart on an ephemeral disk
+    rag.forget(uuid.UUID(paper["id"]))
+    sid = client.post("/api/chat/sessions", headers=h, json={"paper_id": paper["id"]}).json()["id"]
+    assert client.post(f"/api/chat/{sid}/message", headers=h, json={"content": "dataset?"}).status_code == 201
+    assert "no longer on the server" in client.get(url + "/summary", headers=h).json()["detail"]
+    assert client.get("/api/health/ready").status_code == 200
+    assert Settings.use_psycopg("postgres://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
+
+
+def test_gemini_embeddings(monkeypatch):
+    sizes = []
+
+    class Models:
+        def embed_content(self, model, contents, config):
+            sizes.append(len(contents))
+            return SimpleNamespace(embeddings=[SimpleNamespace(values=[3.0, 4.0])] * len(contents))
+
+    @contextmanager
+    def stub():
+        yield SimpleNamespace(models=Models())
+
+    monkeypatch.setattr(llm, "gemini", stub)
+    monkeypatch.setattr(embeddings.settings, "embedding_provider", "gemini")
+    vectors = embeddings.encode(["x"] * 101)
+    assert sizes == [100, 1] and np.allclose(np.linalg.norm(vectors, axis=1), 1)

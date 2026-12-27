@@ -46,12 +46,16 @@ class PaperSummary(BaseModel):
 
 
 def signature() -> str:
-    return f"{settings.embedding_model}|{settings.chunk_size}|{settings.chunk_overlap}"
+    model = settings.gemini_embedding_model if settings.embedding_provider == "gemini" else settings.embedding_model
+    return f"{model}|{settings.chunk_size}|{settings.chunk_overlap}"
 
 
 def _pages(paper: Paper) -> list[str]:
+    path = path_for(paper.stored_name)
+    if not path.is_file():
+        raise HTTPException(422, "The stored PDF is no longer on the server. Delete this paper and upload it again.")
     try:
-        return extract(path_for(paper.stored_name)).pages
+        return extract(path).pages
     except PdfError as exc:
         raise HTTPException(422, str(exc)) from exc
 
