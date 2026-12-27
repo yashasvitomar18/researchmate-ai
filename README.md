@@ -1,17 +1,24 @@
 # ResearchMate AI
 
-Ask questions about your research papers and get answers with page citations.
+An AI-powered research paper assistant that helps researchers explore, understand, and compare academic papers using Retrieval-Augmented Generation (RAG). Upload PDFs, ask questions, generate structured summaries, and get answers with page-level citations.
+
+**Live Demo:** [ResearchMate AI](https://researchmate-ai-theta-sandy.vercel.app/)
+
+**Backend API:** [FastAPI Backend](https://researchmate-ai-25qh.onrender.com/)
+
+---
 
 ## Features
 
-- User accounts and authentication
-- Private PDF library
-- Paper deletion with confirmation
-- Grounded AI chat with conversation history
-- Copy answers and view page-level citations
+- User registration and authentication with email/password and Google Sign-In
+- Private PDF library with user-specific paper ownership
+- PDF upload, processing, and deletion with confirmation
+- AI-powered question answering grounded in uploaded research papers
+- Conversation history and copyable AI responses
+- Page-level citations for retrieved information
 - Structured paper summaries with keywords
 - Side-by-side research paper comparison
-- Ask questions across 2 to 5 papers
+- Cross-paper questions across 2–5 research papers
 - Labelled mock data when the backend API is not configured
 
 ## Tech Stack
@@ -19,152 +26,151 @@ Ask questions about your research papers and get answers with page citations.
 | Layer | Technologies |
 |---|---|
 | Frontend | Next.js 16, TypeScript, Tailwind CSS 4, Framer Motion |
-| Backend | FastAPI, Python, PostgreSQL |
-| Database & Migrations | SQLAlchemy, Alembic |
+| Backend | FastAPI, Python |
+| Database | PostgreSQL, SQLAlchemy, Alembic |
 | PDF Processing | PyMuPDF |
-| RAG & Retrieval | LangChain Splitters, Sentence Transformers, FAISS |
+| RAG & Retrieval | LangChain Text Splitters, Sentence Transformers, FAISS |
 | AI Model | Google Gemini |
+| Authentication | JWT, Password Hashing, Google Sign-In |
+| Deployment | Vercel, Render |
+| Containerization | Docker |
 
 ## Architecture
 
 ```text
-Frontend (src/)
-      |
-      v
+Frontend (Next.js)
+       |
+       v
 Typed API Layer
-      |
-      v
-Backend (FastAPI)
-      |
-      +---- API Routes & Authentication
-      |
-      +---- Paper Management & Ownership
-      |
-      v
-Services
-      |
-      +---- PDF Processing
-      |
-      +---- Retrieval Pipeline
-      |
-      +---- Gemini Integration
-      |
-      v
+       |
+       v
+FastAPI Backend
+       |
+       +---- Authentication & User Management
+       |
+       +---- Paper Management & Ownership
+       |
+       v
+Service Layer
+       |
+       +---- PDF Extraction & Processing
+       |
+       +---- Text Chunking & Embeddings
+       |
+       +---- FAISS Vector Retrieval
+       |
+       +---- Gemini Answer Generation
+       |
+       v
 PostgreSQL + File Storage
 ```
 
+## RAG Pipeline
+
+ResearchMate AI uses Retrieval-Augmented Generation to provide answers grounded in uploaded research papers.
+
+1. **PDF Extraction:** Extracts and cleans text page by page using PyMuPDF.
+2. **Chunking:** Splits extracted text into overlapping chunks while preserving page boundaries.
+3. **Embedding:** Converts text chunks into vector embeddings using Sentence Transformers.
+4. **Vector Search:** Uses FAISS to retrieve relevant chunks from paper-specific indexes.
+5. **Answer Generation:** Uses Google Gemini to generate answers based on retrieved excerpts.
+6. **Citations:** Uses stored chunk metadata to construct page-level citations.
+
+*Note: Citations are generated from retrieved chunks but may not always be relevant. Users should verify cited passages against the original paper.*
+
+The paper comparison feature reuses cached summaries.
+
 ## Installation
 
-### Option 1: Docker
+### Prerequisites
 
-1. Navigate to the backend directory:
-
-   ```bash
-   cd backend
-   ```
-
-2. Create your environment file:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Configure the required environment variables.
-
-4. Build and start the application:
-
-   ```bash
-   docker compose up --build
-   ```
-
-5. Open the frontend:
-
-   ```text
-   http://localhost:3000
-   ```
-
-### Option 2: Manual Setup
-
-**Prerequisites:**
-- PostgreSQL 16
 - Python 3.12
 - Node.js 22
+- PostgreSQL 16
+- Git
 
-**1. Create the database**
+### 1. Clone the Repository
 
 ```bash
-createdb researchmate
+git clone https://github.com/yashasvitomar18/researchmate-ai.git
+cd researchmate-ai
 ```
 
-Make sure the database user and credentials match your backend configuration.
-
-**2. Set up the backend**
+### 2. Configure the Backend
 
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-alembic upgrade head
-uvicorn app.main:app
 ```
 
-**3. Set up the frontend**
+Create a `.env` file using `.env.example` and configure the required environment variables.
 
-In the project root, create a `.env.local` file and configure:
+Run database migrations:
+
+```bash
+alembic upgrade head
+```
+
+Start the backend:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+### 3. Configure the Frontend
+
+From the project root, create a `.env.local` file:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8000/api
 ```
 
-Then run:
+Install dependencies and start the frontend:
 
 ```bash
 npm install
 npm run dev
 ```
 
-The frontend will be available at `http://localhost:3000`.
+Open `http://localhost:3000` in your browser.
+
+### Docker Setup
+
+Alternatively, use Docker Compose:
+
+```bash
+docker compose up --build
+```
 
 ## Environment Variables
 
 | Variable | Purpose |
 |---|---|
-| `SECRET_KEY` | Token signing key (32+ characters) |
+| `SECRET_KEY` | JWT token signing key (32+ characters) |
 | `DATABASE_URL` | PostgreSQL connection URL |
-| `POSTGRES_PASSWORD` | Database password |
-| `GEMINI_API_KEY` | Google Gemini API key (backend only) |
+| `GEMINI_API_KEY` | Google Gemini API key |
 | `GEMINI_MODEL` | Gemini model configuration |
 | `CORS_ORIGINS` | Comma-separated allowed frontend origins |
-| `PUBLIC_API_URL` | Public API address |
-| `NEXT_PUBLIC_API_URL` | API address exposed to the browser; configured at build time |
+| `NEXT_PUBLIC_API_URL` | Backend API URL exposed to the frontend |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google Sign-In client ID for the frontend |
 
-For production, configure `CORS_ORIGINS` with your actual frontend domain.
+Never commit `.env` or expose API keys and secrets in the repository.
 
 ## API Documentation
 
-- Interactive API documentation: `/docs`
-- Health check: `/api/health`
+- **Interactive API Docs:** `/docs`
+- **Health Check:** `/api/health`
+- **Readiness Check:** `/api/health/ready`
 
-**API route groups:**
+### API Route Groups
 
-- `/api/auth` — Authentication
-- `/api/papers` — Paper management
-- `/api/chat` — Chat and conversations
-- `/api/research/ask` — Research questions
-
-## RAG Pipeline
-
-ResearchMate AI uses a Retrieval-Augmented Generation (RAG) pipeline to answer questions using uploaded research papers.
-
-1. **PDF Extraction:** Text is extracted and cleaned page by page.
-2. **Chunking:** Text is divided into overlapping chunks while preserving page boundaries.
-3. **Embedding:** Text chunks are converted into vector embeddings.
-4. **Vector Search:** FAISS retrieves relevant chunks using a per-paper index.
-5. **Answer Generation:** Gemini generates answers using the retrieved excerpts.
-6. **Citations:** Page citations are constructed using stored chunk metadata.
-
-Although citations are generated from retrieved chunks, they may not always be relevant. Users should verify cited passages against the original paper.
-
-The paper comparison feature reuses cached summaries.
+| Endpoint | Purpose |
+|---|---|
+| `/api/auth` | Registration, login, Google authentication |
+| `/api/papers` | Paper upload and management |
+| `/api/chat` | Chat sessions and conversations |
+| `/api/research/ask` | Research questions |
 
 ## Screenshots
 
@@ -180,16 +186,16 @@ The paper comparison feature reuses cached summaries.
 
 ## Testing
 
-**Frontend:**
+**Frontend**
 
 ```bash
 npm run lint
 npm run build
 ```
 
-**Backend:**
+**Backend**
 
-Run tests from the `backend/` directory:
+Run from the `backend/` directory:
 
 ```bash
 pytest
@@ -197,32 +203,38 @@ pytest
 
 Use a disposable test database by configuring `DATABASE_URL`. Gemini API calls and embedding generation are faked during testing.
 
-## Deployment Notes
+## Deployment
 
-- Deploy both services behind HTTPS.
-- Configure an appropriate request-size limit.
+ResearchMate AI is deployed using:
+
+| Component | Platform | URL |
+|---|---|---|
+| Frontend | Vercel | [Live Application](https://researchmate-ai-theta-sandy.vercel.app/) |
+| Backend | Render | [Backend API](https://researchmate-ai-25qh.onrender.com/) |
+| API Documentation | Render | [Swagger UI](https://researchmate-ai-25qh.onrender.com/docs) |
+
+Production configuration includes HTTPS, frontend-backend CORS configuration, environment-based secrets, and PostgreSQL connectivity.
+
+**Deployment considerations:**
+- Render free-tier services may experience cold starts.
 - Rate limiting currently uses an in-memory, per-IP approach.
-- Configure trusted proxy headers correctly.
-- Use a shared rate-limit store when running multiple workers.
-- Back up the PostgreSQL database and uploaded files regularly.
+- Uploaded files and database records require regular backups.
+- A shared rate-limit store is recommended for multi-worker deployments.
 
 ## Future Improvements
 
 - Background PDF processing
+- Research gap identification and discovery
+- OCR support for scanned PDFs
 - Pagination for papers and conversations
 - User profile and settings
-- Improved onboarding experience
-- Toast notifications
 - Streaming AI responses
 - Regenerate answers and follow-up suggestions
-- OCR support for scanned PDFs
-- Frontend automated tests
+- Frontend automated testing
+- Improved onboarding and notifications
 
 ---
 
 **Built by [Yashasvi Tomar](https://github.com/yashasvitomar18)**
 
-
-## Deployment
-
-Not deployed yet. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the Vercel and Render steps and free-tier limitations.
+[GitHub Repository](https://github.com/yashasvitomar18/researchmate-ai) · [Live Demo](https://researchmate-ai-theta-sandy.vercel.app/)
