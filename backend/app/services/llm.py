@@ -28,16 +28,26 @@ def gemini() -> Iterator[genai.Client]:
         log.warning("Gemini API error %s", exc.code)  # code only: messages may echo input
         if exc.code == 429:
             raise HTTPException(429, "The AI service quota or rate limit was reached. Try again later.") from exc
-        raise HTTPException(502, "The AI service returned an error.") from exc
+        raise HTTPException(502, f"The AI service returned an error ({exc.code} {exc.status}).") from exc
     except httpx.TimeoutException as exc:
         raise HTTPException(504, "The AI service timed out.") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(502, "The AI service gave no usable response.") from exc
 
 
-def generate(system: str, prompt: str, schema: type[T]) -> T:
+def _generate(model: str, system: str, prompt: str, schema: type[T]) -> T:
     with gemini() as client:
         response = client.models.generate_content(
-            model=settings.gemini_model, contents=prompt,
+            model=model, contents=prompt,
             config=types.GenerateContentConfig(system_instruction=system, response_mime_type="application/json", response_schema=schema))
         return schema.model_validate_json(response.text or "")
+
+
+def generate(system: str, prompt: str, schema: type[T]) -> T:
+    try:
+        return _generate(settings.gemini_model, system, prompt, schema)
+    except HTTPException as exc:
+        if exc.status_code not in (429, 502, 504):
+            raise
+        log.warning("%s failed (%s); trying %s", settings.gemini_model, exc.detail, settings.gemini_fallback_model)
+        return _generate(settings.gemini_fallback_model, system, prompt, schema)

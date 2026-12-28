@@ -4,7 +4,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from fastapi import HTTPException
 from fpdf import FPDF
+from google.genai import errors
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.db.session import engine
@@ -140,3 +143,43 @@ def test_gemini_embeddings(monkeypatch):
     monkeypatch.setattr(embeddings.settings, "embedding_provider", "gemini")
     vectors = embeddings.encode(["x"] * 101)
     assert sizes == [100, 1] and np.allclose(np.linalg.norm(vectors, axis=1), 1)
+
+
+def test_fallback_model_and_visible_errors(monkeypatch):
+    used = []
+
+    class Models:
+        def generate_content(self, model, contents, config):
+            used.append(model)
+            if len(used) != 2:
+                raise errors.APIError(503, {"error": {"status": "UNAVAILABLE", "message": "secret"}})
+            return SimpleNamespace(text='{"answerable": true, "answer": "ok", "sources": []}')
+
+    class Client:
+        def __init__(self, **_):
+            self.models = Models()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(llm.genai, "Client", Client)
+    monkeypatch.setattr(llm.settings, "gemini_api_key", SecretStr("test"))
+    assert llm.generate("s", "p", rag.Answer).answer == "ok"
+    assert used == [llm.settings.gemini_model, llm.settings.gemini_fallback_model]
+    with pytest.raises(HTTPException) as error:
+        llm.generate("s", "p", rag.Answer)
+    assert "503 UNAVAILABLE" in error.value.detail and "secret" not in error.value.detail
+
+    headers = login()
+
+    def boom(*_):
+        raise RuntimeError("private detail")
+
+    monkeypatch.setattr(rag, "status", boom)
+    paper = upload(headers, paper_pdf()).json()
+    reply = client.get(f"/api/papers/{paper['id']}/status", headers={**headers, "Origin": "http://localhost:3000"})
+    assert reply.status_code == 500 and "RuntimeError" in reply.json()["detail"]
+    assert reply.headers["access-control-allow-origin"] == "http://localhost:3000"

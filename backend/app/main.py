@@ -1,4 +1,5 @@
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -28,7 +29,11 @@ async def limit_body(request: Request, call_next):
     if length.isdigit() and int(length) > (settings.max_upload_mb + 1) * 1024 * 1024:
         return JSONResponse({"detail": "Request body is too large"}, 413)
 
-    return await call_next(request)
+    try:
+        return await call_next(request)
+    except Exception as exc:  # answered here, inside CORS, so the browser can show it
+        logging.getLogger(__name__).exception("Unhandled error on %s", request.url.path)
+        return JSONResponse({"detail": f"Server error ({type(exc).__name__}). Check the server logs."}, 500)
 
 
 app.add_middleware(
