@@ -1,5 +1,8 @@
 import json
+import threading
 import uuid
+from collections import defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 import faiss
@@ -58,23 +61,39 @@ def _pages(paper: Paper) -> list[str]:
         raise HTTPException(422, str(exc)) from exc
 
 
+_locks: defaultdict[uuid.UUID, threading.Lock] = defaultdict(threading.Lock)
+
+
+@contextmanager
+def only_one(db: Session, paper: Paper):
+    """One AI job per paper in this process, without holding a database connection while waiting."""
+    db.commit()
+    if not _locks[paper.id].acquire(timeout=90):
+        raise HTTPException(409, "This paper is still being processed. Try again in a minute.")
+    try:
+        db.refresh(paper)  # another request may have just finished the work
+        yield
+    finally:
+        _locks[paper.id].release()
+
+
 def index(db: Session, paper: Paper) -> None:
     """Chunk and embed once; repeats only if the model or chunk settings change."""
-    db.refresh(paper, with_for_update=True)  # serialise concurrent requests
-    if paper.index_signature == signature():
+    with only_one(db, paper):
+        if paper.index_signature == signature():
+            db.commit()
+            return
+        pieces = split_pages(_pages(paper))
+        db.commit()  # release the connection before calling the embedding service
+        if not pieces:
+            raise HTTPException(422, "No readable text in this PDF. It may be a scan.")
+        vectors = embeddings.encode([text for _, text in pieces])
+        db.execute(delete(Chunk).where(Chunk.paper_id == paper.id))
+        db.add_all(Chunk(paper_id=paper.id, page_number=page, chunk_index=i, content=text, embedding=vector.tobytes())
+                   for i, ((page, text), vector) in enumerate(zip(pieces, vectors)))
+        paper.index_signature = signature()
         db.commit()
-        return
-    pieces = split_pages(_pages(paper))
-    if not pieces:
-        db.commit()
-        raise HTTPException(422, "No readable text in this PDF. It may be a scan.")
-    vectors = embeddings.encode([text for _, text in pieces])
-    db.execute(delete(Chunk).where(Chunk.paper_id == paper.id))
-    db.add_all(Chunk(paper_id=paper.id, page_number=page, chunk_index=i, content=text, embedding=vector.tobytes())
-               for i, ((page, text), vector) in enumerate(zip(pieces, vectors)))
-    paper.index_signature = signature()
-    db.commit()
-    forget(paper.id)
+        forget(paper.id)
 
 
 _cache: dict[tuple[uuid.UUID, str], tuple] = {}
@@ -102,6 +121,7 @@ def retrieve(db: Session, paper: Paper, query: str, k: int | None = None) -> lis
     """Callers must have checked that the user owns `paper`."""
     index(db, paper)
     store, ids = _index(db, paper)
+    db.commit()  # release the connection during the AI call
     _, found = store.search(embeddings.encode([query]), min(k or settings.top_k, len(ids)))
     return [db.get(Chunk, ids[i]) for i in found[0]]
 
@@ -124,6 +144,7 @@ def answer(db: Session, session: ChatSession, paper: Paper, question: str) -> Ch
         "conversation": [{"role": m.role, "text": m.content} for m in history],
         "question": question,
     })
+    db.commit()
     result = llm.generate(f"{RULES} Answer the question from the excerpts and list the source numbers you used. "
                           "The conversation only clarifies the question and is not evidence. "
                           "If the excerpts do not contain the answer, set answerable to false.", prompt, Answer)
@@ -142,16 +163,18 @@ def answer(db: Session, session: ChatSession, paper: Paper, question: str) -> Ch
 
 
 def summarise(db: Session, paper: Paper) -> dict:
-    db.refresh(paper, with_for_update=True)  # concurrent requests make one Gemini call
-    if not paper.summary:
-        text = "\n".join(f"[Page {n}]\n{page}" for n, page in enumerate(_pages(paper), 1) if page)
-        if not text:
-            raise HTTPException(422, "No readable text in this PDF. It may be a scan.")
-        limit = settings.summary_max_chars
-        result = llm.generate(f"{RULES} Summarise the paper. For any field it does not support, write exactly: {MISSING}",
-                              text[:limit], PaperSummary)
-        sections = [{"heading": title, "body": getattr(result, key).strip() or MISSING} for key, title in SECTIONS.items()]
-        paper.summary = json.dumps({"sections": sections, "truncated": len(text) > limit})
+    with only_one(db, paper):
+        if not paper.summary:
+            text = "\n".join(f"[Page {n}]\n{page}" for n, page in enumerate(_pages(paper), 1) if page)
+            if not text:
+                raise HTTPException(422, "No readable text in this PDF. It may be a scan.")
+            limit = settings.summary_max_chars
+            db.commit()
+            result = llm.generate(f"{RULES} Summarise the paper. For any field it does not support, write exactly: {MISSING}",
+                                  text[:limit], PaperSummary)
+            sections = [{"heading": title, "body": getattr(result, key).strip() or MISSING} for key, title in SECTIONS.items()]
+            paper.summary = json.dumps({"sections": sections, "truncated": len(text) > limit})
+            db.commit()
         db.commit()
     return {"paper_id": paper.id, **json.loads(paper.summary)}
 
@@ -161,6 +184,7 @@ def ask_across(db: Session, papers: list[Paper], question: str) -> dict:
     found = [(paper.id, paper.title, c.page_number, c.content) for paper in papers for c in retrieve(db, paper, question, 3)]
     prompt = json.dumps({"question": question, "excerpts": [
         {"source": i, "paper": title, "page": page, "text": text} for i, (_, title, page, text) in enumerate(found, 1)]})
+    db.commit()
     result = llm.generate(f"{RULES} Answer across the papers, naming each paper you rely on. Point out agreements and conflicts "
                           "only where the excerpts show them. List the source numbers used. "
                           "If the excerpts do not answer, set answerable to false.", prompt, Answer)

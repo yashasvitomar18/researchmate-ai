@@ -3,6 +3,7 @@ from typing import Literal
 
 import pymupdf
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.models import Paper
 from app.services import evidence, llm, rag
@@ -76,12 +77,13 @@ def judge(doc: pymupdf.Document, need: Requirement, found: Found | None) -> dict
     return result
 
 
-def check(paper: Paper, needs: list[Requirement]) -> list[dict]:
+def check(db: Session, paper: Paper, needs: list[Requirement]) -> list[dict]:
     pages = rag._pages(paper)
     with pymupdf.open(stored_file(paper)) as doc:
         tables = ["\n".join(" | ".join(str(c or "") for c in row) for t in page.find_tables().tables for row in t.extract()) for page in doc]
         text = "\n".join(f"[Page {n}]\n{body}\n{table}" for n, (body, table) in enumerate(zip(pages, tables), 1))
         prompt = json.dumps({"requirements": [{"requirement": i, **n.model_dump()} for i, n in enumerate(needs)],
                              "document": text[: rag.settings.summary_max_chars]})
+        db.commit()  # release the connection during the AI call
         found = {f.requirement: f for f in llm.generate(PROMPT, prompt, Extraction).items}
         return [judge(doc, need, found.get(i)) for i, need in enumerate(needs)]

@@ -7,6 +7,7 @@ import pytest
 from fpdf import FPDF
 
 from app.core.config import Settings
+from app.db.session import engine
 from app.services import embeddings, llm, rag
 from app.utils.text import split_pages
 from tests.test_api import clean, client, login, upload  # noqa: F401
@@ -19,11 +20,13 @@ def fake(monkeypatch):
     calls = {"encode": 0, "prompts": [], "answerable": True}
 
     def encode(texts):
+        assert engine.pool.checkedout() == 0, "connection held during an AI call"
         calls["encode"] += 1
         m = np.array([[t.lower().count(w) + 0.01 for w in WORDS] for t in texts], dtype="float32")
         return m / np.linalg.norm(m, axis=1, keepdims=True)
 
     def generate(system, prompt, schema):
+        assert engine.pool.checkedout() == 0, "connection held during an AI call"
         calls["prompts"].append(prompt)
         if schema is rag.Answer:
             return rag.Answer(answerable=calls["answerable"], answer="Grounded", sources=[1, 99])

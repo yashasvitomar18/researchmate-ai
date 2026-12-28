@@ -56,4 +56,4 @@ class CheckIn(BaseModel):
 @router.post("/check", dependencies=[limit("ai", 20)])
 def check(body: CheckIn, db: Db, user: CurrentUser):
     papers = [owned(db, Paper, i, user) for i in dict.fromkeys(body.paper_ids)]
-    return [{"paper_id": p.id, "title": p.title, "results": checker.check(p, body.requirements)} for p in papers]
+    return [{"paper_id": p.id, "title": p.title, "results": checker.check(db, p, body.requirements)} for p in papers]

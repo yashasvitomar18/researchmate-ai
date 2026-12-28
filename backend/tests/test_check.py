@@ -1,5 +1,6 @@
 from fpdf import FPDF
 
+from app.db.session import engine
 from app.services import checker, llm
 from tests.test_api import clean, client, login, upload  # noqa: F401
 
@@ -22,7 +23,11 @@ def test_check_and_highlight(monkeypatch):
 
     # 0 fail, 1 typ wrongly called max, 2 invented number, 3 value from another row, 4 text, 5 pass after unit conversion
     found = [item(0, "15"), item(1, "3"), item(2, "4"), item(3, "3.6"), item(4, "Interface: I2C", "", "", "unspecified"), item(5, "15")]
-    monkeypatch.setattr(llm, "generate", lambda *a: checker.Extraction(items=found))
+    def generate(*args):
+        assert engine.pool.checkedout() == 0, "connection held during an AI call"
+        return checker.Extraction(items=found)
+
+    monkeypatch.setattr(llm, "generate", generate)
     a, b = login(), login("b@example.com")
     pid = upload(a, datasheet()).json()["id"]
     need = lambda value, unit="uA", op="at_most": {"name": "Sleep current", "operator": op, "value": value, "unit": unit}
